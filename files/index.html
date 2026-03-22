@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Academic Authenticity Validator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0c0e10;
+    --surface: #13161a;
+    --border: #1f2329;
+    --accent: #e8c84a;
+    --accent2: #4ae8b0;
+    --danger: #e84a4a;
+    --text: #e8e6e0;
+    --muted: #6b7280;
+    --radius: 4px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    padding: 40px 20px;
+  }
+
+  .container { max-width: 780px; margin: 0 auto; }
+
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  h1 { font-family: 'DM Serif Display', serif; font-size: clamp(28px,5vw,44px); line-height: 1.1; margin-bottom: 8px; }
+  h1 em { font-style: italic; color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 32px; }
+
+  .input-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 12px; }
+  .input-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 12px; }
+
+  textarea {
+    width: 100%; min-height: 220px;
+    background: #0c0e10; border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); font-family: 'DM Mono', monospace; font-size: 13px;
+    line-height: 1.7; padding: 16px; resize: vertical; outline: none; transition: border-color 0.2s;
+  }
+  textarea::placeholder { color: #3a3f47; }
+  textarea:focus { border-color: var(--accent); }
+  .char-count { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); text-align: right; margin-top: 8px; }
+
+  .analyze-btn {
+    width: 100%; padding: 16px;
+    background: var(--accent); color: #0c0e10;
+    border: none; border-radius: var(--radius);
+    font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .analyze-btn:hover:not(:disabled) { background: #f0d460; transform: translateY(-1px); }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .loading { display: none; text-align: center; padding: 40px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.1em; }
+  .loading.active { display: block; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .result-panel { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; animation: fadeUp 0.4s ease; margin-top: 20px; }
+  .result-panel.visible { display: block; }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+
+  .result-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 12px; }
+  .verdict-label { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .score-number { font-family: 'DM Serif Display', serif; font-size: 48px; line-height: 1; }
+  .score-ring { display: flex; align-items: center; gap: 16px; }
+  .score-meta { display: flex; flex-direction: column; gap: 4px; }
+  .risk-badge { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; padding: 4px 10px; border-radius: 2px; display: inline-block; }
+  .risk-low    { background: rgba(74,232,176,0.15); color: var(--accent2); }
+  .risk-medium { background: rgba(232,200,74,0.15); color: var(--accent); }
+  .risk-high   { background: rgba(232,74,74,0.15);  color: var(--danger); }
+
+  .result-body { padding: 24px; }
+  .section { margin-bottom: 28px; }
+  .section-title { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .findings ul, .suggestions ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .findings li, .suggestions li { font-size: 13px; line-height: 1.6; color: #c4c0b8; padding-left: 16px; position: relative; }
+  .findings li::before { content: '→'; position: absolute; left: 0; color: var(--accent); font-family: 'DM Mono', monospace; font-size: 11px; }
+  .suggestions li::before { content: '✦'; position: absolute; left: 0; color: var(--accent2); font-size: 10px; top: 3px; }
+
+  .suspicious-block { background: rgba(232,74,74,0.06); border-left: 2px solid var(--danger); border-radius: 0 var(--radius) var(--radius) 0; padding: 12px 16px; font-family: 'DM Mono', monospace; font-size: 12px; color: #c4c0b8; line-height: 1.6; margin-bottom: 8px; font-style: italic; }
+
+  .disclaimer { margin-top: 24px; padding: 12px 16px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: var(--radius); font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); line-height: 1.7; }
+
+  .error-msg { display: none; padding: 14px 18px; background: rgba(232,74,74,0.08); border: 1px solid rgba(232,74,74,0.3); border-radius: var(--radius); color: var(--danger); font-family: 'DM Mono', monospace; font-size: 12px; margin-top: 12px; }
+  .error-msg.visible { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="eyebrow">Flask + Claude API · Academic Tool</div>
+  <h1>Authenticity <em>Validator</em></h1>
+  <p class="subtitle">Detect AI-generated signals in academic submissions — powered by a Python Flask backend</p>
+
+  <div class="input-panel">
+    <label class="input-label" for="textInput">Paste academic text below</label>
+    <textarea id="textInput" placeholder="Paste an essay, research paper, assignment, or report here..."></textarea>
+    <div class="char-count"><span id="charCount">0</span> characters</div>
+  </div>
+
+  <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">⟶ &nbsp;Analyze Text</button>
+  <div class="error-msg" id="errorMsg"></div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <div>Analyzing via Flask backend...</div>
+  </div>
+
+  <div class="result-panel" id="resultPanel">
+    <div class="result-header">
+      <div>
+        <div class="verdict-label">Authenticity Score</div>
+        <div class="score-ring">
+          <div class="score-number" id="scoreNum">—</div>
+          <div class="score-meta">
+            <span class="risk-badge" id="riskBadge">—</span>
+            <span style="font-size:11px;color:var(--muted);margin-top:4px;">out of 100</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="result-body">
+      <div class="section findings">
+        <div class="section-title">Key Findings</div>
+        <ul id="findingsList"></ul>
+      </div>
+      <div class="section" id="suspiciousSection">
+        <div class="section-title">Suspicious Segments</div>
+        <div id="suspiciousList"></div>
+      </div>
+      <div class="section suggestions">
+        <div class="section-title">Suggestions to Improve Authenticity</div>
+        <ul id="suggestionsList"></ul>
+      </div>
+      <div class="disclaimer">⚠ Probabilistic analysis only. Not a definitive accusation. Apply academic judgment alongside these findings.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const textarea = document.getElementById('textInput');
+  textarea.addEventListener('input', () => {
+    document.getElementById('charCount').textContent = textarea.value.length.toLocaleString();
+  });
+
+  async function analyze() {
+    const text = textarea.value.trim();
+    if (text.length < 100) { showError('Please paste at least 100 characters.'); return; }
+    hideError();
+    setLoading(true);
+
+    try {
+      const res = await fetch('/check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const data = await res.json();
+      if (data.error) { showError(data.error); return; }
+      renderResult(data);
+    } catch (err) {
+      showError('Could not reach the Flask server. Is it running on port 5000?');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderResult(r) {
+    const score = r.score;
+    let color = '#4ae8b0';
+    if (score < 40) color = '#e84a4a';
+    else if (score < 75) color = '#e8c84a';
+
+    document.getElementById('scoreNum').textContent = score;
+    document.getElementById('scoreNum').style.color = color;
+
+    const badge = document.getElementById('riskBadge');
+    badge.textContent = r.riskLevel + ' Risk';
+    badge.className = 'risk-badge risk-' + r.riskLevel.toLowerCase();
+
+    document.getElementById('findingsList').innerHTML = (r.findings || []).map(f => `<li>${f}</li>`).join('');
+
+    const ss = r.suspiciousSegments || [];
+    const suspSection = document.getElementById('suspiciousSection');
+    if (ss.length > 0) {
+      document.getElementById('suspiciousList').innerHTML = ss.map(s => `<div class="suspicious-block">"${s}"</div>`).join('');
+      suspSection.style.display = 'block';
+    } else {
+      suspSection.style.display = 'none';
+    }
+
+    document.getElementById('suggestionsList').innerHTML = (r.suggestions || []).map(s => `<li>${s}</li>`).join('');
+    document.getElementById('resultPanel').classList.add('visible');
+    document.getElementById('resultPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function setLoading(on) {
+    document.getElementById('loading').classList.toggle('active', on);
+    document.getElementById('analyzeBtn').disabled = on;
+    if (!on) return;
+    document.getElementById('resultPanel').classList.remove('visible');
+  }
+
+  function showError(msg) { const e = document.getElementById('errorMsg'); e.textContent = msg; e.classList.add('visible'); }
+  function hideError() { document.getElementById('errorMsg').classList.remove('visible'); }
+</script>
+</body>
+</html>
